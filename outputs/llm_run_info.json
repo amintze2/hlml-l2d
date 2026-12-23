@@ -1,0 +1,10 @@
+{
+ "model": "claude-haiku-5-5",
+ "comments_per_call": 40,
+ "samples_per_prompt": 1,
+ "definition": "bias-motivated, hostile and malicious language targeted at a person/group because of their actual or perceived innate characteristics, especially when the group is unnecessarily labeled",
+ "system_prompt": "You are a careful annotator for a research study. Return one label for every comment ID.",
+ "claude_code_version": "2.1.332 (Claude Code)",
+ "run_date": "2026-12-20",
+ "mode": "full"
+}

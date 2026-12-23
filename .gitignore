@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+# Left out: the dataset, embeddings, predictions, logs, and files quoting comments.
+outputs/*
+!outputs/tables/
+!outputs/figures/
+!outputs/sgd_check/
+!outputs/results.json
+!outputs/llm_cache.jsonl
+!outputs/llm_run_info.json
