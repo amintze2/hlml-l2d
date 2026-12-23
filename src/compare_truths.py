@@ -11,13 +11,13 @@ from common import OUT, base_parser
 def main():
     base_parser(__doc__).parse_args()
     c = pd.read_parquet(OUT / "comments.parquet")
-    hard = {s: c[f"q_{s}"] > 0.5 for s in "ABC"}
+    hard = {s: c[f"q_{s}"] > 0.5 for s in "AB"}
     votes = c[["c_no", "c_unclear", "c_yes"]]
     subsets = {"all": np.ones(len(c), bool), "reference": c["is_reference"].values,
                "unanimous (J>=2)": ((votes.max(axis=1) == c["J"]) & (c["J"] >= 2) & (c["c_unclear"] == 0)).values}
     out = []
     for name, m in subsets.items():
-        for a, b in combinations("ABC", 2):
+        for a, b in combinations("AB", 2):
             k = m & c[f"q_{a}"].notna().values & c[f"q_{b}"].notna().values
             if not k.any():  # labels are still partial
                 continue
@@ -29,7 +29,7 @@ def main():
     t.to_csv(OUT / "tables/truth_agreement.csv", index=False)
     t.to_latex(OUT / "tables/truth_agreement.tex", index=False, float_format="%.3f")
     print(t.round(3).to_string(index=False))
-    print("yes rate:", {s: round(float(hard[s][c[f'q_{s}'].notna()].mean()), 3) for s in "ABC"})
+    print("yes rate:", {s: round(float(hard[s][c[f'q_{s}'].notna()].mean()), 3) for s in "AB"})
 
 
 if __name__ == "__main__":

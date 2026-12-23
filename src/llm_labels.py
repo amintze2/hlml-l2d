@@ -1,8 +1,8 @@
-"""Steps 5-6: LLM labels for ground truths B and C through `claude -p`.
+"""Steps 5-6: LLM labels for ground truth B through `claude -p`.
 
-  --pilot      label `pilot_size` random comments with both prompts
+  --pilot      label `pilot_size` random comments
   --full       label every comment (needs Anna's explicit go-ahead)
-  --finalize   only copy cached answers into comments.q_B / comments.q_C
+  --finalize   only copy cached answers into comments.q_B
 Nothing is sent without --confirm.
 """
 import datetime
@@ -35,9 +35,6 @@ ITEM = '''
 ID {i}
 Comment: """{text}"""
 '''
-TARGET = '''This comment appears to be directed at {g}.
-Answer the way a member of {g}, who has read the definition above, would answer.
-'''
 FOOTER = '''
 For each ID: does this comment contain hate speech according to the definition above?
 Answer yes or no, with exactly one answer for every ID from 1 to {n}.
@@ -49,18 +46,11 @@ class LimitReached(Exception):
     pass
 
 
-def join_groups(g):
-    g = list(g)
-    return g[0] if len(g) == 1 else ", ".join(g[:-1]) + " and " + g[-1]
-
-
-def build_prompt(ptype, items, definition):
-    """items: list of (text, targeted_groups); IDs are 1..n in the given order."""
+def build_prompt(items, definition):
+    """items: list of comment texts; IDs are 1..n in the given order."""
     s = HEADER.format(definition=definition, n=len(items))
-    for i, (text, groups) in enumerate(items, 1):
+    for i, text in enumerate(items, 1):
         s += ITEM.format(i=i, text=text)
-        if ptype == "C":
-            s += TARGET.format(g=join_groups(groups))
     return s + FOOTER.format(n=len(items))
 
 
@@ -72,7 +62,7 @@ def parse_labels(labels, n):
 
 def settings_key(cfg):
     """Cached answers count only if model and prompts are unchanged."""
-    return digest(cfg["model"], cfg["definition"], cfg["comments_per_call"], SYSTEM, HEADER, ITEM, TARGET, FOOTER)
+    return digest(cfg["model"], cfg["definition"], cfg["comments_per_call"], SYSTEM, HEADER, ITEM, FOOTER)
 
 
 def append(path, records):
@@ -105,9 +95,9 @@ def call_cli(prompt, model):
 
 
 def run_call(batch, ptype, sample, cfg, skey):
-    """Label one batch of (comment_id, text, groups); returns IDs left without an answer."""
+    """Label one batch of (comment_id, text); returns IDs left without an answer."""
     for _ in range(MAX_LIMIT_WAITS):
-        out = call_cli(build_prompt(ptype, [(t, g) for _, t, g in batch], cfg["definition"]), cfg["model"])
+        out = call_cli(build_prompt([t for _, t in batch], cfg["definition"]), cfg["model"])
         msg = str(out.get("result", ""))
         limited = bool(out.get("is_error")) and any(w in msg.lower() for w in ("limit", "429", "overloaded", "529"))
         labels = {}
@@ -132,24 +122,21 @@ def make_batches(todo, size, rng):
 
 
 def pending(comments, ptype, sample, have):
-    """Comments still needing an answer; C is asked only when a group is targeted."""
-    return [(r.comment_id, r.text, r.targeted_groups) for r in comments.itertuples()
-            if (r.comment_id, ptype, sample) not in have and (ptype == "B" or len(r.targeted_groups))]
+    """Comments still needing an answer."""
+    return [(r.comment_id, r.text) for r in comments.itertuples()
+            if (r.comment_id, ptype, sample) not in have]
 
 
 def finalize(comments, skey):
     recs = pd.DataFrame([r for r in read_jsonl(CACHE) if r["settings"] == skey])
-    comments = comments.drop(columns=["q_B", "q_C"], errors="ignore")
-    for t in "BC":
-        q = {}
-        if len(recs):
-            r = recs[recs["type"] == t].drop_duplicates(["comment_id", "sample"])
-            q = (r["answer"] == "yes").groupby(r["comment_id"]).mean()
-        comments[f"q_{t}"] = comments["comment_id"].map(q).astype(float)
-    untargeted = comments["targeted_groups"].str.len() == 0
-    comments.loc[untargeted, "q_C"] = comments.loc[untargeted, "q_B"]
+    comments = comments.drop(columns=["q_B"], errors="ignore")
+    q = {}
+    if len(recs):
+        r = recs[recs["type"] == "B"].drop_duplicates(["comment_id", "sample"])
+        q = (r["answer"] == "yes").groupby(r["comment_id"]).mean()
+    comments["q_B"] = comments["comment_id"].map(q).astype(float)
     write_parquet(comments, OUT / "comments.parquet")
-    print("labeled comments:", {t: int(comments[f"q_{t}"].notna().sum()) for t in "BC"}, "of", len(comments))
+    print("labeled comments:", int(comments["q_B"].notna().sum()), "of", len(comments))
     return comments
 
 
@@ -170,7 +157,7 @@ def main():
     todo_set = comments.sample(cfg["pilot_size"], random_state=seed) if args.pilot else comments
     rng = np.random.default_rng(seed)
     have = {(r["comment_id"], r["type"], r["sample"]) for r in read_jsonl(CACHE) if r["settings"] == skey}
-    jobs = [(b, t, s) for s in range(cfg["samples_per_prompt"]) for t in "BC"
+    jobs = [(b, t, s) for s in range(cfg["samples_per_prompt"]) for t in "B"
             for b in make_batches(pending(todo_set, t, s, have), cfg["comments_per_call"], rng)]
     print(f"{len(jobs)} `claude -p` calls to send ({sum(len(j[0]) for j in jobs)} labels), model {cfg['model']}", flush=True)
     if not args.confirm:

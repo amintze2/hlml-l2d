@@ -9,7 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "outputs"
-SOURCES = ["A", "B", "C"]
+SOURCES = ["A", "B"]
 VARIANTS = ["pop", "popavg", "shuffled"]
 
 

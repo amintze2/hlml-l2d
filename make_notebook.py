@@ -21,7 +21,7 @@ def files(*names):
 
 md("# Learning to defer to a population of hate speech annotators\n\n"
    "Run the cells from top to bottom (Runtime > Run all). CPU is enough. Finished stages are cached, so cells can be re-run.\n\n"
-   "**LLM labels (sources B and C):** these are made with the Claude Code CLI on Anna's computer, not in Colab. "
+   "**LLM labels (source B):** these are made with the Claude Code CLI on Anna's computer, not in Colab. "
    "To include them, upload `outputs/llm_cache.jsonl` from the project to Colab's Files panel before running Step 5. "
    "Without that file, the notebook runs source A only.")
 md("## Step 1: Setup")
@@ -34,7 +34,7 @@ md("## Step 3: Split annotators and comments")
 files("src/split.py"); code("!python src/split.py")
 md("## Step 4: Ground truth A, the crowd (EM)")
 files("src/crowd_truth.py"); code("!python src/crowd_truth.py")
-md("## Steps 5 to 7: LLM labels (B and C) and comparison of the sources\n\n"
+md("## Steps 5 to 7: LLM labels (B) and comparison of the sources\n\n"
    "The labeling code is included for reference. This cell only reads the saved labels and sends nothing.")
 files("src/llm_labels.py", "src/compare_truths.py")
 code("import os, shutil\nif os.path.exists('../llm_cache.jsonl'):\n    shutil.copy('../llm_cache.jsonl', 'outputs/llm_cache.jsonl')\n"

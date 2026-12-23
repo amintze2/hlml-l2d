@@ -21,15 +21,11 @@ def load():
 
 
 def score(g, t, s):
-    """Test metrics for one model on its own source, plus deferral on set O."""
+    """Test metrics for one model on its own source."""
     q, w = t[f"eval_q_{s}"].values, t[f"w_{s}"].values
     acc, defer = system_accuracy(g, q, w)
     never = g.copy(); never[:, 2] = -np.inf
-    ok = (t["vote"] != 1).values; vote = (t["vote"] == 2).values
-    O = ok & ((t["q_A_loo"] > .5).values != vote) & ((t["q_C"] > .5).values == vote)
-    margin = g[:, :2].max(axis=1) - g[:, 2]
-    return {"acc": acc.mean(), "defer_rate": defer.mean(), "never_defer": system_accuracy(never, q, w)[0].mean(),
-            "defer_on_O": defer[O].mean(), "defer_on_O_at_20pct": (margin <= np.quantile(margin[ok], .2))[O].mean()}
+    return {"acc": acc.mean(), "defer_rate": defer.mean(), "never_defer": system_accuracy(never, q, w)[0].mean()}
 
 
 def run(s):
@@ -74,7 +70,7 @@ def report():
                           **score(pd.read_parquet(OUT / f"preds/{s}_{v}_{k}.parquet")[["g0", "g1", "g_perp"]].values, t, s)}
                          for s in SOURCES for v in VARIANTS for k in load_config()["seeds"]])
     a = pd.concat([adam, sgd])
-    cols = ["acc", "defer_rate", "never_defer", "defer_on_O", "defer_on_O_at_20pct"]
+    cols = ["acc", "defer_rate", "never_defer"]
     T = a.groupby(["source", "variant", "optimizer", "lr"])[cols].mean().round(4); T["acc_std"] = a.groupby(["source", "variant", "optimizer", "lr"])["acc"].std().round(4)
     T.to_csv(DIR / "comparison.csv"); print("\n", T.to_string())
     p = a.pivot_table(index=["optimizer", "source", "seed"], columns="variant", values="acc")

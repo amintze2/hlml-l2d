@@ -1,4 +1,4 @@
-"""Step 10: metrics, baselines, group analysis (Q1), cross-source (Q2), set O (Q3)."""
+"""Step 10: metrics, baselines, group analysis (Q1), cross-source (Q2)."""
 import json
 
 import numpy as np
@@ -99,28 +99,6 @@ def main():
     Gp = summarize(grp, ["source", "variant", "kind", "group", "n"], ["defer_rate", "acc", "annotator_acc"]); save(Gp, "groups")
     results = {"n_test": len(t), "main": M.to_dict("records"), "delta": D.to_dict("records"), "cross": X.to_dict("records")}
 
-    if "A" in have and "C" in have:
-        ok = t["q_C"].notna().values & (t["vote"] != 1).values
-        vote = (t["vote"] == 2).values
-        O = ok & ((t["q_A_loo"] > 0.5).values != vote) & ((t["q_C"] > 0.5).values == vote)
-        q3 = []
-        for (s, v, seed), g in G.items():
-            defer = g[:, 2] >= g[:, :2].max(axis=1)
-            q3.append({"trained_on": s, "variant": v, "seed": seed, "defer_on_O": defer[O].mean(), "defer_elsewhere": defer[ok & ~O].mean()})
-        Q = summarize(pd.DataFrame(q3), ["trained_on", "variant"], ["defer_on_O", "defer_elsewhere"]); save(Q, "q3")
-        print(f"\nQ3: |O| = {O.sum()} of {ok.sum()} test rows with a yes/no vote\n", Q.round(4).to_string(index=False))
-        results["q3"] = {"n_O": int(O.sum()), "table": Q.to_dict("records")}
-        # Models differ in how often they defer overall, so also compare O at equal overall rates.
-        qm = []
-        for (s, v, seed), g in G.items():
-            margin = g[:, :2].max(axis=1) - g[:, 2]
-            for r in (0.1, 0.2, 0.3, 0.4, 0.5):
-                d = margin <= np.quantile(margin[ok], r)
-                qm.append({"trained_on": s, "variant": v, "seed": seed, "overall_rate": r, "defer_on_O": d[O].mean()})
-        Qm = summarize(pd.DataFrame(qm), ["trained_on", "variant", "overall_rate"], ["defer_on_O"]); save(Qm, "q3_matched")
-        results["q3_matched"] = Qm.to_dict("records")
-        print("\nQ3 at equal overall deferral rates (deferral rate on O)\n",
-              Qm.pivot_table(index=["trained_on", "variant"], columns="overall_rate", values="defer_on_O_mean").round(3).to_string())
     (OUT / "results.json").write_text(json.dumps(results, indent=1))
 
     print(f"\ntest rows: {len(t)}\n", M.round(4).to_string(index=False))
